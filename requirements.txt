@@ -1,0 +1,25 @@
+# Requirements for Problem Set 8
+# Python 3.13.5
+
+# Core numerical computing
+numpy==2.0.2
+scipy==1.15.3
+
+# Statistical modeling
+statsmodels==0.14.2
+
+# Visualization
+matplotlib==3.10.0
+
+# Automatic differentiation and optimization
+jax==0.7.2
+jaxlib==0.7.2
+
+# Deep learning (for Problem 3 - Extra Credit)
+torch==2.5.1
+
+# Machine learning utilities
+scikit-learn==1.6.0
+
+
+

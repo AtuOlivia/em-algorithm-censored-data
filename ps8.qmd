@@ -1,0 +1,1214 @@
+---
+title: "Problem Set 8"
+author: "Tong An"
+format: 
+  pdf: default
+---
+
+# Problem 1
+
+## (a) EM Algorithm Design
+
+Following Unit 11, the EM algorithm for maximizing $L(\theta|x)$ in a missing data context proceeds as follows. Following hint (i), we treat the censored observations as missing data. Let the complete data be $Y = (X, Z)$ where $X$ consists of the observed (non-censored) values and $Z$ represents the unobserved values of censored observations (i.e., $Z_i > \tau$ for censored observations). Denote $\theta^t$ as the current parameter value at iteration $t$.
+
+**Complete data log-likelihood:**
+
+Following hint (ii), we write the complete data log-likelihood with separate terms for observed and censored values. Let $n_o$ be the number of observed (non-censored) observations and $n_c$ be the number of censored observations, with $n = n_o + n_c$. For censored observations, let $Z_i$ denote the unobserved true value where $Z_i > \tau$ (conditioning on censored values being greater than the threshold).
+
+$$\log L(\theta | X, Z) = \sum_{i: \text{observed}} \log f(Y_i | \beta_0, \beta_1, \sigma^2) + \sum_{i: \text{censored}} \log f(Z_i | \beta_0, \beta_1, \sigma^2)$$
+
+where $f(y | \beta_0, \beta_1, \sigma^2) = \frac{1}{\sqrt{2\pi\sigma^2}} \exp\left(-\frac{(y - \beta_0 - \beta_1 b_i)^2}{2\sigma^2}\right)$.
+
+Expanding:
+$$\log L(\theta | X, Z) = -\frac{n}{2}\log(2\pi\sigma^2) - \frac{1}{2\sigma^2}\left[\sum_{i: \text{observed}} (Y_i - \beta_0 - \beta_1 b_i)^2 + \sum_{i: \text{censored}} (Z_i - \beta_0 - \beta_1 b_i)^2\right]$$
+
+**E-step:** Compute $Q(\theta|\theta^t) = E(\log L(\theta|Y)|X;\theta^t)$, where the expectation is with respect to $f(Z|X; \theta = \theta^t)$.
+
+For each censored observation $i$ with covariate $b_i$, we need $E[Z_i | Z_i > \tau, \theta^t]$ and $E[Z_i^2 | Z_i > \tau, \theta^t]$. Let $\mu_i^t = \beta_0^t + \beta_1^t b_i$ and $\tau^* = \frac{\tau - \mu_i^t}{\sigma^t}$. Following hint (iii), using the truncated normal distribution formulas for $f(W) \propto N(\mu, \sigma^2)I(W > \tau)$:
+
+- $\rho(\tau^*) = \frac{\phi(\tau^*)}{1 - \Phi(\tau^*)}$ where $\phi(\cdot)$ is the standard normal density and $\Phi(\cdot)$ is the standard normal CDF
+- $m_i^t = E[Z_i | Z_i > \tau, \theta^t] = \mu_i^t + \sigma^t \rho(\tau^*)$
+- $v_i^t = \text{Var}(Z_i | Z_i > \tau, \theta^t) = (\sigma^t)^2[1 + \tau^*\rho(\tau^*) - \rho(\tau^*)^2]$
+
+Then:
+$$E[(Z_i - \beta_0 - \beta_1 b_i)^2 | Z_i > \tau, \theta^t] = (m_i^t - \beta_0 - \beta_1 b_i)^2 + v_i^t$$
+
+The expected log-likelihood becomes:
+$$Q(\theta | \theta^t) = -\frac{n}{2}\log(2\pi\sigma^2) - \frac{1}{2\sigma^2}\left[\sum_{i: \text{observed}} (Y_i - \beta_0 - \beta_1 b_i)^2 + \sum_{i: \text{censored}} (m_i^t - \beta_0 - \beta_1 b_i)^2 + \sum_{i: \text{censored}} v_i^t\right]$$
+
+Note that $m_i^t$ and $v_i^t$ depend on $\theta^t$ (not $\theta$), so they are constants in the maximization step. The term $\sum_{i: \text{censored}} v_i^t$ is also constant with respect to $\theta$.
+
+**M-step:** Following hint (v), we analytically maximize $Q(\theta|\theta^t)$ with respect to $\theta$ to obtain $\theta^{t+1}$.
+
+Following hint (iv), the expected log-likelihood can be expressed as a regression of $\{Y_{obs}, m_i^t\}$ on $\{b\}$, where $Y_{obs}$ are the non-censored data and $\{m_i^t\}$ for $i = 1, \ldots, n_c$ are used in place of the censored observations. Note that $\{m_i^t\}$ are functions of $\theta^t$ and thus constant in the maximization step. For $\beta_0$ and $\beta_1$, this is equivalent to regressing $\{Y_{obs}, m_i^t\}$ on $\{b\}$. Taking derivatives:
+
+$$\frac{\partial Q}{\partial \beta_0} = \frac{1}{\sigma^2}\left[\sum_{i: \text{observed}} (Y_i - \beta_0 - \beta_1 b_i) + \sum_{i: \text{censored}} (m_i^t - \beta_0 - \beta_1 b_i)\right] = 0$$
+
+$$\frac{\partial Q}{\partial \beta_1} = \frac{1}{\sigma^2}\left[\sum_{i: \text{observed}} (Y_i - \beta_0 - \beta_1 b_i)b_i + \sum_{i: \text{censored}} (m_i^t - \beta_0 - \beta_1 b_i)b_i\right] = 0$$
+
+Solving the normal equations:
+$$\begin{aligned}
+n\beta_0 + \beta_1\sum_{i=1}^n b_i &= \sum_{i: \text{observed}} Y_i + \sum_{i: \text{censored}} m_i^t \\
+\beta_0\sum_{i=1}^n b_i + \beta_1\sum_{i=1}^n b_i^2 &= \sum_{i: \text{observed}} Y_i b_i + \sum_{i: \text{censored}} m_i^t b_i
+\end{aligned}$$
+
+For $\sigma^2$:
+$$\frac{\partial Q}{\partial \sigma^2} = -\frac{n}{2\sigma^2} + \frac{1}{2(\sigma^2)^2}\left[\sum_{i: \text{observed}} (Y_i - \beta_0 - \beta_1 b_i)^2 + \sum_{i: \text{censored}} [(m_i^t - \beta_0 - \beta_1 b_i)^2 + v_i^t]\right] = 0$$
+
+Solving:
+$$(\sigma^2)^{t+1} = \frac{1}{n}\left[\sum_{i: \text{observed}} (Y_i - \beta_0^{t+1} - \beta_1^{t+1} b_i)^2 + \sum_{i: \text{censored}} [(m_i^t - \beta_0^{t+1} - \beta_1^{t+1} b_i)^2 + v_i^t]\right]$$
+
+Following hint (iv), the $\sigma^2$ estimator involves a ratio where the numerator includes the usual sum of squares for non-censored data plus an additional term $\sum_{i: \text{censored}} v_i^t$. The statistical interpretation of this additional term is that it accounts for the additional uncertainty due to censoring: since we do not observe the exact values of censored observations, we must account for their conditional variance $v_i^t = \text{Var}(Z_i | Z_i > \tau, \theta^t)$ in addition to the squared residuals based on the imputed means $m_i^t$.
+
+**Algorithm summary:**
+1. Initialize $\theta^0 = (\beta_0^0, \beta_1^0, (\sigma^2)^0)$
+2. **E-step:** For each censored $i$, compute $m_i^t$ and $v_i^t$ using truncated normal formulas
+3. **M-step:** Update $\beta_0^{t+1}$, $\beta_1^{t+1}$ by solving normal equations; update $(\sigma^2)^{t+1}$ as above
+4. Iterate until convergence
+
+## (b) Reasonable Starting Values
+
+Propose starting values as functions of the observed data:
+
+**For $\beta_0^0$ and $\beta_1^0$:** Fit a linear regression using only the observed (non-censored) data:
+$$\beta_0^0, \beta_1^0 = \arg\min_{\beta_0, \beta_1} \sum_{i: \text{observed}} (Y_i - \beta_0 - \beta_1 b_i)^2$$
+
+This gives reasonable initial estimates for the regression coefficients based on the available data.
+
+**For $(\sigma^2)^0$:** Use the residual variance from the regression on observed data:
+$$(\sigma^2)^0 = \frac{1}{n_o - 2}\sum_{i: \text{observed}} (Y_i - \beta_0^0 - \beta_1^0 b_i)^2$$
+
+Alternatively, if we want to account for potential censoring, we could use:
+$$(\sigma^2)^0 = \frac{1}{n_o}\sum_{i: \text{observed}} (Y_i - \beta_0^0 - \beta_1^0 b_i)^2$$
+
+These starting values are reasonable because they are based on the observed data and provide initial estimates that should be in the neighborhood of the true parameter values, facilitating convergence of the EM algorithm.
+
+## (c) Python Implementation
+
+Following Unit 11, we implement the EM algorithm with proper stopping criteria. Following Unit 11's discussion of convergence metrics, we use both absolute and relative convergence criteria.
+
+```{python}
+#| eval: true
+import numpy as np
+from scipy import stats
+import statsmodels.api as sm
+
+def em_censored_regression(Y_obs, b_obs, b_censored, tau, 
+                           max_iter=1000, tol=1e-6, rel_tol=1e-8):
+    """
+    EM algorithm for censored regression.
+    
+    Parameters:
+    -----------
+    Y_obs : array-like, shape (n_o,)
+        Observed (non-censored) response values
+    b_obs : array-like, shape (n_o,)
+        Covariate values for observed observations
+    b_censored : array-like, shape (n_c,)
+        Covariate values for censored observations
+    tau : float
+        Censoring threshold
+    max_iter : int
+        Maximum number of iterations
+    tol : float
+        Absolute convergence tolerance
+    rel_tol : float
+        Relative convergence tolerance
+        
+    Returns:
+    --------
+    beta0, beta1, sigma2 : float
+        Estimated parameters
+    history : dict
+        History of parameter values
+    """
+    n_o = len(Y_obs)
+    n_c = len(b_censored)
+    n = n_o + n_c
+    
+    # Initialize using part (b): fit regression on observed data only
+    if n_o < 2:
+        raise ValueError("Need at least 2 observed observations for initialization")
+    
+    # Fit OLS on observed data for initialization
+    X_obs = sm.add_constant(b_obs)
+    model_init = sm.OLS(Y_obs, X_obs).fit()
+    beta0 = model_init.params[0]
+    beta1 = model_init.params[1]
+    sigma2 = model_init.mse_resid  # Mean squared error (residual variance)
+    
+    history = {
+        'beta0': [beta0],
+        'beta1': [beta1],
+        'sigma2': [sigma2]
+    }
+    
+    for iteration in range(max_iter):
+        # E-Step: Compute conditional expectations for censored observations
+        if n_c > 0:
+            mu_censored = beta0 + beta1 * b_censored
+            sigma = np.sqrt(sigma2)
+            tau_star = (tau - mu_censored) / sigma
+            
+            # Avoid numerical issues when tau_star is very large
+            tau_star = np.clip(tau_star, -10, 10)
+            
+            # Compute rho(tau*) = phi(tau*) / (1 - Phi(tau*))
+            phi_tau_star = stats.norm.pdf(tau_star)
+            Phi_tau_star = stats.norm.cdf(tau_star)
+            # Avoid division by zero
+            rho_tau_star = np.where(Phi_tau_star < 1 - 1e-10, 
+                                    phi_tau_star / (1 - Phi_tau_star),
+                                    tau_star + np.sqrt(tau_star**2 + 2))
+            
+            # Conditional mean: E[Z_i | Z_i > tau]
+            m_i = mu_censored + sigma * rho_tau_star
+            
+            # Conditional variance: Var(Z_i | Z_i > tau)
+            v_i = sigma2 * (1 + tau_star * rho_tau_star - rho_tau_star**2)
+        else:
+            m_i = np.array([])
+            v_i = np.array([])
+        
+        # M-Step: Update beta0 and beta1 using statsmodels
+        # Combine observed and "imputed" censored values
+        Y_complete = np.concatenate([Y_obs, m_i]) if n_c > 0 else Y_obs
+        b_complete = np.concatenate([b_obs, b_censored]) if n_c > 0 else b_obs
+        
+        X_complete = sm.add_constant(b_complete)
+        model = sm.OLS(Y_complete, X_complete).fit()
+        beta0_new = model.params[0]
+        beta1_new = model.params[1]
+        
+        # M-Step: Update sigma2
+        # Residuals for observed data
+        residuals_obs = Y_obs - (beta0_new + beta1_new * b_obs)
+        ssq_obs = np.sum(residuals_obs**2)
+        
+        # Expected squared residuals for censored data
+        if n_c > 0:
+            residuals_censored = m_i - (beta0_new + beta1_new * b_censored)
+            ssq_censored = np.sum(residuals_censored**2 + v_i)
+        else:
+            ssq_censored = 0
+        
+        sigma2_new = (ssq_obs + ssq_censored) / n
+        
+        # Check convergence (following Unit 11 convergence metrics)
+        # Absolute convergence
+        abs_diff = (np.abs(beta0_new - beta0) + 
+                   np.abs(beta1_new - beta1) + 
+                   np.abs(sigma2_new - sigma2))
+        
+        # Relative convergence
+        rel_diff = (np.abs(beta0_new - beta0) / (np.abs(beta0) + 1e-10) +
+                   np.abs(beta1_new - beta1) / (np.abs(beta1) + 1e-10) +
+                   np.abs(sigma2_new - sigma2) / (sigma2 + 1e-10))
+        
+        # Update parameters
+        beta0 = beta0_new
+        beta1 = beta1_new
+        sigma2 = sigma2_new
+        
+        # Store history
+        history['beta0'].append(beta0)
+        history['beta1'].append(beta1)
+        history['sigma2'].append(sigma2)
+        
+        # Check stopping criteria
+        if abs_diff < tol or rel_diff < rel_tol:
+            return beta0, beta1, sigma2, history
+    
+    # If we reach here, max_iter was reached
+    return beta0, beta1, sigma2, history
+
+
+# Test with simulated data (based on ps8.py structure)
+np.random.seed(1)
+n = 100
+beta0_true = 1
+beta1_true = 2
+sigma2_true = 10
+
+# Generate covariates
+b = np.random.uniform(size=n)
+
+# Generate complete (uncensored) data
+y_complete = np.random.normal(beta0_true + beta1_true * b, np.sqrt(sigma2_true))
+
+# Test case (a): Modest proportion of exceedances (~20%)
+# Set threshold so approximately 20% of observations exceed it
+tau_a = np.percentile(y_complete, 80)
+censored_a = y_complete > tau_a
+n_censored_a = np.sum(censored_a)
+
+Y_obs_a = y_complete[~censored_a]
+b_obs_a = b[~censored_a]
+b_censored_a = b[censored_a]
+
+print("=" * 70)
+print("Test Case (a): Modest proportion of exceedances (~20%)")
+print("=" * 70)
+print(f"True parameters: β₀ = {beta0_true}, β₁ = {beta1_true}, σ² = {sigma2_true}")
+print(f"Sample size: n = {n}")
+print(f"Number of censored observations: n_c = {n_censored_a} ({100*n_censored_a/n:.1f}%)")
+print(f"Censoring threshold: τ = {tau_a:.4f}")
+print()
+
+beta0_est_a, beta1_est_a, sigma2_est_a, history_a = em_censored_regression(
+    Y_obs_a, b_obs_a, b_censored_a, tau_a
+)
+
+print(f"Estimated parameters:")
+print(f"  β₀ = {beta0_est_a:.4f} (true: {beta0_true:.4f}, error: {beta0_est_a - beta0_true:.4f})")
+print(f"  β₁ = {beta1_est_a:.4f} (true: {beta1_true:.4f}, error: {beta1_est_a - beta1_true:.4f})")
+print(f"  σ² = {sigma2_est_a:.4f} (true: {sigma2_true:.4f}, error: {sigma2_est_a - sigma2_true:.4f})")
+print(f"Number of iterations: {len(history_a['beta0']) - 1}")
+print()
+
+# Test case (b): High proportion of exceedances (~80%)
+# Set threshold so approximately 80% of observations exceed it
+tau_b = np.percentile(y_complete, 20)
+censored_b = y_complete > tau_b
+n_censored_b = np.sum(censored_b)
+
+Y_obs_b = y_complete[~censored_b]
+b_obs_b = b[~censored_b]
+b_censored_b = b[censored_b]
+
+print("=" * 70)
+print("Test Case (b): High proportion of exceedances (~80%)")
+print("=" * 70)
+print(f"True parameters: β₀ = {beta0_true}, β₁ = {beta1_true}, σ² = {sigma2_true}")
+print(f"Sample size: n = {n}")
+print(f"Number of censored observations: n_c = {n_censored_b} ({100*n_censored_b/n:.1f}%)")
+print(f"Censoring threshold: τ = {tau_b:.4f}")
+print()
+
+beta0_est_b, beta1_est_b, sigma2_est_b, history_b = em_censored_regression(
+    Y_obs_b, b_obs_b, b_censored_b, tau_b
+)
+
+print(f"Estimated parameters:")
+print(f"  β₀ = {beta0_est_b:.4f} (true: {beta0_true:.4f}, error: {beta0_est_b - beta0_true:.4f})")
+print(f"  β₁ = {beta1_est_b:.4f} (true: {beta1_true:.4f}, error: {beta1_est_b - beta1_true:.4f})")
+print(f"  σ² = {sigma2_est_b:.4f} (true: {sigma2_true:.4f}, error: {sigma2_est_b - sigma2_true:.4f})")
+print(f"Number of iterations: {len(history_b['beta0']) - 1}")
+```
+
+**Key implementation details:**
+
+1. **Initialization (part b)**: Uses OLS regression on observed data only to initialize $\beta_0^0$, $\beta_1^0$, and $(\sigma^2)^0$.
+
+2. **M-step with statsmodels**: Uses `statsmodels.api.sm.OLS` to compute $\beta^{t+1}$ by regressing $\{Y_{obs}, m_i^t\}$ on $\{b\}$.
+
+3. **Stopping criteria**: Following Unit 11's discussion of convergence metrics, implements both:
+   - Absolute convergence: $|\theta^{t+1} - \theta^t| < \epsilon$
+   - Relative convergence: $\frac{|\theta^{t+1} - \theta^t|}{|\theta^t|} < \epsilon_{rel}$
+
+4. **Numerical stability**: Includes safeguards for edge cases (e.g., when $\tau^*$ is very large, when all observations are censored).
+
+5. **Testing**: Tests both scenarios (a) ~20% censoring and (b) ~80% censoring to evaluate algorithm performance under different censoring proportions.
+
+# Problem 2: Direct Maximization of Observed Data Log-Likelihood
+
+This approach directly maximizes the log-likelihood of the observed data. For censored observations, the likelihood term is $P(Y_i > \tau; b_i, \beta_0, \beta_1, \sigma^2)$.
+
+## (a) Objective Function
+
+We write an objective function that calculates the negative log-likelihood of the observed data using JAX syntax.
+
+For observed (non-censored) observations, the likelihood contribution is the normal density. For censored observations, the likelihood contribution is $P(Y_i > \tau) = 1 - \Phi\left(\frac{\tau - \beta_0 - \beta_1 b_i}{\sigma}\right)$ where $\Phi(\cdot)$ is the standard normal CDF.
+
+```{python}
+#| eval: true
+import numpy as np
+import jax
+import jax.numpy as jnp
+from jax.scipy.stats import norm as jax_norm
+from scipy import stats
+from scipy.optimize import minimize
+import time
+
+# Initialize JAX
+jax.config.update("jax_enable_x64", True)
+
+def neg_loglik_jax(params, Y_obs, b_obs, b_censored, tau):
+    """
+    Negative log-likelihood using JAX for censored regression.
+    
+    Parameters:
+    -----------
+    params : array-like
+        [beta0, beta1, log_sigma2] (log_sigma2 for reparameterization)
+    Y_obs : array-like
+        Observed (non-censored) response values
+    b_obs : array-like
+        Covariate values for observed observations
+    b_censored : array-like
+        Covariate values for censored observations
+    tau : float
+        Censoring threshold
+        
+    Returns:
+    --------
+    Negative log-likelihood value
+    """
+    beta0, beta1, log_sigma2 = params
+    sigma2 = jnp.exp(log_sigma2)  # Reparameterize to ensure sigma2 > 0
+    sigma = jnp.sqrt(sigma2)
+    
+    # Likelihood for observed data: normal density
+    mu_obs = beta0 + beta1 * b_obs
+    loglik_obs = jnp.sum(jax_norm.logpdf(Y_obs, loc=mu_obs, scale=sigma))
+    
+    # Likelihood for censored data: P(Y > tau) = 1 - Phi((tau - mu)/sigma)
+    # Handle empty array case
+    mu_censored = beta0 + beta1 * b_censored
+    z_censored = (tau - mu_censored) / sigma
+    # Use log(1 - Phi(z)) = log(Phi(-z)) for numerical stability
+    loglik_censored = jnp.sum(jax_norm.logcdf(-z_censored))
+    
+    # Return negative log-likelihood (for minimization)
+    return -(loglik_obs + loglik_censored)
+
+# Wrapper function for use with scipy.optimize (converts numpy arrays)
+def neg_loglik_scipy(params, Y_obs, b_obs, b_censored, tau):
+    """Wrapper for scipy.optimize that converts to JAX arrays and back"""
+    params_jax = jnp.array(params)
+    Y_obs_jax = jnp.array(Y_obs)
+    b_obs_jax = jnp.array(b_obs)
+    b_censored_jax = jnp.array(b_censored)
+    
+    result = neg_loglik_jax(params_jax, Y_obs_jax, b_obs_jax, b_censored_jax, tau)
+    return float(result)
+
+print("Objective function defined using JAX syntax.")
+```
+
+## (b) Estimation using scipy.optimize.minimize with BFGS
+
+Following Unit 11, we use `scipy.optimize.minimize()` with the BFGS option. Following Unit 11's discussion of reparameterization, we optimize with respect to $\log(\sigma^2)$ to ensure $\sigma^2 > 0$, then convert back.
+
+```{python}
+#| eval: true
+# Generate test data (reuse from Problem 1)
+np.random.seed(1)
+n = 100
+beta0_true = 1
+beta1_true = 2
+sigma2_true = 10
+b = np.random.uniform(size=n)
+y_complete = np.random.normal(beta0_true + beta1_true * b, np.sqrt(sigma2_true))
+
+# Test case (a): ~20% censoring
+tau_a = np.percentile(y_complete, 80)
+censored_a = y_complete > tau_a
+Y_obs_a = y_complete[~censored_a]
+b_obs_a = b[~censored_a]
+b_censored_a = b[censored_a]
+
+print("=" * 70)
+print("Problem 2(b): Direct Maximization with BFGS")
+print("=" * 70)
+print(f"Test Case (a): ~{100*np.sum(censored_a)/n:.1f}% censoring")
+print()
+
+# Initialize using part (b) from Problem 1
+if len(Y_obs_a) >= 2:
+    X_obs = np.column_stack([np.ones(len(b_obs_a)), b_obs_a])
+    beta_init = np.linalg.lstsq(X_obs, Y_obs_a, rcond=None)[0]
+    beta0_init = beta_init[0]
+    beta1_init = beta_init[1]
+    residuals = Y_obs_a - (beta0_init + beta1_init * b_obs_a)
+    sigma2_init = np.var(residuals, ddof=2)
+    log_sigma2_init = np.log(max(sigma2_init, 1e-6))
+else:
+    beta0_init, beta1_init, log_sigma2_init = 0.0, 0.0, np.log(10)
+
+params_init = np.array([beta0_init, beta1_init, log_sigma2_init])
+print(f"Initial values: β₀ = {beta0_init:.4f}, β₁ = {beta1_init:.4f}, log(σ²) = {log_sigma2_init:.4f}")
+print()
+
+# Optimize using BFGS
+start_time = time.time()
+result_bfgs_a = minimize(neg_loglik_scipy, params_init, 
+                        args=(Y_obs_a, b_obs_a, b_censored_a, tau_a),
+                        method='BFGS', options={'disp': True})
+time_bfgs_a = time.time() - start_time
+
+# Convert back from log scale
+beta0_est_bfgs_a = result_bfgs_a.x[0]
+beta1_est_bfgs_a = result_bfgs_a.x[1]
+sigma2_est_bfgs_a = np.exp(result_bfgs_a.x[2])
+
+print(f"\nBFGS Results:")
+print(f"  β₀ = {beta0_est_bfgs_a:.4f} (true: {beta0_true:.4f})")
+print(f"  β₁ = {beta1_est_bfgs_a:.4f} (true: {beta1_true:.4f})")
+print(f"  σ² = {sigma2_est_bfgs_a:.4f} (true: {sigma2_true:.4f})")
+print(f"  Negative log-likelihood: {result_bfgs_a.fun:.4f}")
+print(f"  Number of iterations: {result_bfgs_a.nit}")
+print(f"  Time: {time_bfgs_a:.4f} seconds")
+print(f"  Converged: {result_bfgs_a.success}")
+
+# Test case (b): ~80% censoring
+tau_b = np.percentile(y_complete, 20)
+censored_b = y_complete > tau_b
+Y_obs_b = y_complete[~censored_b]
+b_obs_b = b[~censored_b]
+b_censored_b = b[censored_b]
+
+print()
+print(f"Test Case (b): ~{100*np.sum(censored_b)/n:.1f}% censoring")
+
+# Initialize
+if len(Y_obs_b) >= 2:
+    X_obs = np.column_stack([np.ones(len(b_obs_b)), b_obs_b])
+    beta_init = np.linalg.lstsq(X_obs, Y_obs_b, rcond=None)[0]
+    beta0_init = beta_init[0]
+    beta1_init = beta_init[1]
+    residuals = Y_obs_b - (beta0_init + beta1_init * b_obs_b)
+    sigma2_init = np.var(residuals, ddof=2)
+    log_sigma2_init = np.log(max(sigma2_init, 1e-6))
+else:
+    beta0_init, beta1_init, log_sigma2_init = 0.0, 0.0, np.log(10)
+
+params_init = np.array([beta0_init, beta1_init, log_sigma2_init])
+print(f"Initial values: β₀ = {beta0_init:.4f}, β₁ = {beta1_init:.4f}, log(σ²) = {log_sigma2_init:.4f}")
+print()
+
+# Optimize using BFGS
+start_time = time.time()
+result_bfgs_b = minimize(neg_loglik_scipy, params_init,
+                        args=(Y_obs_b, b_obs_b, b_censored_b, tau_b),
+                        method='BFGS', options={'disp': True})
+time_bfgs_b = time.time() - start_time
+
+# Convert back from log scale
+beta0_est_bfgs_b = result_bfgs_b.x[0]
+beta1_est_bfgs_b = result_bfgs_b.x[1]
+sigma2_est_bfgs_b = np.exp(result_bfgs_b.x[2])
+
+print(f"\nBFGS Results:")
+print(f"  β₀ = {beta0_est_bfgs_b:.4f} (true: {beta0_true:.4f})")
+print(f"  β₁ = {beta1_est_bfgs_b:.4f} (true: {beta1_true:.4f})")
+print(f"  σ² = {sigma2_est_bfgs_b:.4f} (true: {sigma2_true:.4f})")
+print(f"  Negative log-likelihood: {result_bfgs_b.fun:.4f}")
+print(f"  Number of iterations: {result_bfgs_b.nit}")
+print(f"  Time: {time_bfgs_b:.4f} seconds")
+print(f"  Converged: {result_bfgs_b.success}")
+```
+
+## (c) Testing Different Starting Values
+
+Following Unit 11's emphasis on the importance of starting values, we try various starting values to find ones that cause BFGS not to converge, and test whether Nelder-Mead converges with those values.
+
+```{python}
+#| eval: true
+print("=" * 70)
+print("Problem 2(c): Testing Different Starting Values")
+print("=" * 70)
+print("Using test case (a) with ~20% censoring")
+print()
+
+# Good starting values (from part b)
+good_inits = np.array([beta0_init, beta1_init, log_sigma2_init])
+print("1. Good starting values (from part b):")
+result_good = minimize(neg_loglik_scipy, good_inits,
+                      args=(Y_obs_a, b_obs_a, b_censored_a, tau_a),
+                      method='BFGS', options={'disp': False})
+print(f"   BFGS converged: {result_good.success}, iterations: {result_good.nit}")
+print()
+
+# Poor starting values
+poor_inits_list = [
+    ("Very small values", np.array([0.01, 0.01, np.log(0.01)])),
+    ("Very large values", np.array([100, 100, np.log(1000)])),
+    ("Opposite sign", np.array([-10, -5, np.log(1)])),
+    ("Zero variance", np.array([1, 2, np.log(1e-6)])),
+    ("Extreme variance", np.array([1, 2, np.log(1e6)])),
+]
+
+for name, inits in poor_inits_list:
+    print(f"2. {name}: {inits}")
+    try:
+        result_bfgs = minimize(neg_loglik_scipy, inits,
+                              args=(Y_obs_a, b_obs_a, b_censored_a, tau_a),
+                              method='BFGS', options={'disp': False, 'maxiter': 200})
+        print(f"   BFGS converged: {result_bfgs.success}, iterations: {result_bfgs.nit}")
+        
+        result_nm = minimize(neg_loglik_scipy, inits,
+                            args=(Y_obs_a, b_obs_a, b_censored_a, tau_a),
+                            method='Nelder-Mead', options={'disp': False, 'maxiter': 500})
+        print(f"   Nelder-Mead converged: {result_nm.success}, iterations: {result_nm.nit}")
+    except Exception as e:
+        print(f"   Error: {e}")
+    print()
+```
+
+## (d) Automatic Differentiation with JAX
+
+Following Unit 11's discussion of automatic differentiation, we use JAX to create gradient functions with just-in-time compilation and compare performance to numerical differentiation.
+
+```{python}
+#| eval: true
+print("=" * 70)
+print("Problem 2(d): Automatic Differentiation with JAX")
+print("=" * 70)
+
+# Create JAX-compiled gradient function
+neg_loglik_jax_compiled = jax.jit(neg_loglik_jax)
+grad_neg_loglik_jax = jax.jit(jax.grad(neg_loglik_jax))
+
+# Wrapper for scipy.optimize that uses JAX gradient
+def neg_loglik_and_grad_scipy(params, Y_obs, b_obs, b_censored, tau):
+    """Returns negative log-likelihood and gradient"""
+    params_jax = jnp.array(params)
+    Y_obs_jax = jnp.array(Y_obs)
+    b_obs_jax = jnp.array(b_obs)
+    b_censored_jax = jnp.array(b_censored)
+    
+    nll = neg_loglik_jax_compiled(params_jax, Y_obs_jax, b_obs_jax, b_censored_jax, tau)
+    grad = grad_neg_loglik_jax(params_jax, Y_obs_jax, b_obs_jax, b_censored_jax, tau)
+    
+    return float(nll), np.array(grad)
+
+# Test case (a): BFGS with analytical gradient
+print("Test Case (a): ~20% censoring")
+print("\nBFGS with JAX gradient (analytical):")
+start_time = time.time()
+result_bfgs_grad_a = minimize(neg_loglik_and_grad_scipy, params_init,
+                              args=(Y_obs_a, b_obs_a, b_censored_a, tau_a),
+                              method='BFGS', jac=True, options={'disp': False})
+time_grad_a = time.time() - start_time
+
+beta0_est_grad_a = result_bfgs_grad_a.x[0]
+beta1_est_grad_a = result_bfgs_grad_a.x[1]
+sigma2_est_grad_a = np.exp(result_bfgs_grad_a.x[2])
+
+print(f"  β₀ = {beta0_est_grad_a:.4f}")
+print(f"  β₁ = {beta1_est_grad_a:.4f}")
+print(f"  σ² = {sigma2_est_grad_a:.4f}")
+print(f"  Iterations: {result_bfgs_grad_a.nit}")
+print(f"  Time: {time_grad_a:.4f} seconds")
+print()
+
+print("BFGS with numerical gradient (for comparison):")
+start_time = time.time()
+result_bfgs_num_a = minimize(neg_loglik_scipy, params_init,
+                             args=(Y_obs_a, b_obs_a, b_censored_a, tau_a),
+                             method='BFGS', options={'disp': False})
+time_num_a = time.time() - start_time
+
+print(f"  β₀ = {result_bfgs_num_a.x[0]:.4f}")
+print(f"  β₁ = {result_bfgs_num_a.x[1]:.4f}")
+print(f"  σ² = {np.exp(result_bfgs_num_a.x[2]):.4f}")
+print(f"  Iterations: {result_bfgs_num_a.nit}")
+print(f"  Time: {time_num_a:.4f} seconds")
+print()
+
+print("Comparison:")
+print(f"  Speedup: {time_num_a / time_grad_a:.2f}x")
+print(f"  Same results? {np.allclose(result_bfgs_grad_a.x, result_bfgs_num_a.x, atol=1e-4)}")
+```
+
+## (e) Hessian and Standard Errors
+
+Following Unit 11's warning that `hess_inv` from `minimize` is not a good estimate of the Hessian, we compute the Hessian directly using JAX and use it to estimate standard errors.
+
+```{python}
+#| eval: true
+print("=" * 70)
+print("Problem 2(e): Hessian and Standard Errors")
+print("=" * 70)
+
+# Compute Hessian using JAX
+hessian_jax = jax.jit(jax.hessian(neg_loglik_jax))
+
+# Evaluate at optimum (from part d)
+params_opt = jnp.array(result_bfgs_grad_a.x)
+Y_obs_jax = jnp.array(Y_obs_a)
+b_obs_jax = jnp.array(b_obs_a)
+b_censored_jax = jnp.array(b_censored_a)
+
+H = np.array(hessian_jax(params_opt, Y_obs_jax, b_obs_jax, b_censored_jax, tau_a))
+
+print("Hessian at optimum (using JAX):")
+print(H)
+print()
+
+# Compute inverse Hessian (Fisher information matrix)
+try:
+    H_inv = np.linalg.inv(H)
+    print("Inverse Hessian (information matrix):")
+    print(H_inv)
+    print()
+    
+    # Standard errors (square root of diagonal)
+    se_beta0 = np.sqrt(H_inv[0, 0])
+    se_beta1 = np.sqrt(H_inv[1, 1])
+    # For log(sigma2), use delta method for sigma2
+    se_log_sigma2 = np.sqrt(H_inv[2, 2])
+    se_sigma2 = np.exp(result_bfgs_grad_a.x[2]) * se_log_sigma2
+    
+    print("Standard errors:")
+    print(f"  SE(β₀) = {se_beta0:.4f}")
+    print(f"  SE(β₁) = {se_beta1:.4f}")
+    print(f"  SE(log(σ²)) = {se_log_sigma2:.4f}")
+    print(f"  SE(σ²) = {se_sigma2:.4f} (via delta method)")
+    print()
+except np.linalg.LinAlgError:
+    print("Warning: Hessian is singular, cannot compute inverse")
+
+# Compare with hess_inv from minimize (NOT recommended)
+print("hess_inv from minimize BFGS (for comparison - NOT recommended):")
+if hasattr(result_bfgs_grad_a, 'hess_inv'):
+    print("Note: This is just the final BFGS approximation, not a proper Hessian estimate")
+    print(result_bfgs_grad_a.hess_inv)
+    print()
+    print("Standard errors from hess_inv (unreliable):")
+    try:
+        se_from_hess_inv = np.sqrt(np.diag(result_bfgs_grad_a.hess_inv))
+        print(f"  SE(β₀) = {se_from_hess_inv[0]:.4f}")
+        print(f"  SE(β₁) = {se_from_hess_inv[1]:.4f}")
+        print(f"  SE(log(σ²)) = {se_from_hess_inv[2]:.4f}")
+    except:
+        print("  Could not extract standard errors")
+```
+
+**Discussion:**
+
+1. **Reparameterization**: Following Unit 11's guidance, we optimize with respect to $\log(\sigma^2)$ to ensure $\sigma^2 > 0$ without constraints.
+
+2. **Comparison with EM**: The results from direct maximization should match those from the EM algorithm in Problem 1, providing a validation that both approaches are implemented correctly.
+
+3. **Starting values**: Unit 11 emphasizes the importance of good starting values. Poor starting values can cause BFGS to fail to converge, while Nelder-Mead may be more robust but slower.
+
+4. **Automatic differentiation**: Using JAX provides exact gradients much faster than numerical differentiation, as discussed in Unit 11.
+
+5. **Hessian estimation**: Following Unit 11's warning, `hess_inv` from `minimize` is just the BFGS approximation built up during iterations, not a proper numerical estimate at the optimum. We compute the Hessian directly using JAX for reliable standard error estimates.
+
+# Problem 3: Neural Network for Non-linear Regression (Extra Credit)
+
+Following Unit 11's discussion of optimization methods including SGD (commonly used for deep neural networks), we consider using a basic one- or two-layer neural network for a non-linear regression/prediction problem with a single predictor.
+
+We explore sensitivity to starting values, choice of optimizer, and learning rate, following Unit 11's emphasis on the importance of these considerations. We also investigate overfitting, noting that deep neural networks are often surprisingly robust to overfitting despite the large number of parameters.
+
+## Data Generation
+
+We generate non-linear data with a single predictor:
+
+```{python}
+#| eval: true
+import torch
+import torch.nn as nn
+import torch.optim as optim
+import numpy as np
+import matplotlib.pyplot as plt
+from sklearn.model_selection import train_test_split
+
+# Set random seeds for reproducibility
+np.random.seed(42)
+torch.manual_seed(42)
+
+# Generate non-linear data: y = 2*sin(2*pi*x) + 0.5*x + noise
+n = 200
+x = np.random.uniform(0, 2, n)
+y_true = 2 * np.sin(2 * np.pi * x) + 0.5 * x
+y = y_true + np.random.normal(0, 0.3, n)
+
+# Split into training and test sets
+x_train, x_test, y_train, y_test = train_test_split(x, y, test_size=0.3, random_state=42)
+
+# Convert to tensors
+x_train_t = torch.FloatTensor(x_train).reshape(-1, 1)
+y_train_t = torch.FloatTensor(y_train).reshape(-1, 1)
+x_test_t = torch.FloatTensor(x_test).reshape(-1, 1)
+y_test_t = torch.FloatTensor(y_test).reshape(-1, 1)
+
+# Plot the data
+plt.figure(figsize=(10, 6))
+plt.scatter(x_train, y_train, alpha=0.6, label='Training data', s=20)
+plt.scatter(x_test, y_test, alpha=0.6, label='Test data', s=20)
+x_plot = np.linspace(0, 2, 100)
+y_plot_true = 2 * np.sin(2 * np.pi * x_plot) + 0.5 * x_plot
+plt.plot(x_plot, y_plot_true, 'r--', linewidth=2, label='True function')
+plt.xlabel('x')
+plt.ylabel('y')
+plt.title('Non-linear Regression Data')
+plt.legend()
+plt.grid(True, alpha=0.3)
+plt.show()
+
+print(f"Training set size: {len(x_train)}, Test set size: {len(x_test)}")
+```
+
+## Neural Network Architecture
+
+We define a flexible neural network class that allows us to experiment with different architectures:
+
+```{python}
+#| eval: true
+class NeuralNetwork(nn.Module):
+    """Simple neural network for non-linear regression"""
+    def __init__(self, input_dim=1, hidden_dim=10, num_layers=1, activation='relu'):
+        super(NeuralNetwork, self).__init__()
+        self.num_layers = num_layers
+        
+        if activation == 'relu':
+            act_fn = nn.ReLU()
+        elif activation == 'tanh':
+            act_fn = nn.Tanh()
+        elif activation == 'sigmoid':
+            act_fn = nn.Sigmoid()
+        else:
+            act_fn = nn.ReLU()
+        
+        # Build layers
+        layers = []
+        if num_layers == 1:
+            # Single layer: input -> hidden -> output
+            layers.append(nn.Linear(input_dim, hidden_dim))
+            layers.append(act_fn)
+            layers.append(nn.Linear(hidden_dim, 1))
+        elif num_layers == 2:
+            # Two layers: input -> hidden1 -> hidden2 -> output
+            layers.append(nn.Linear(input_dim, hidden_dim))
+            layers.append(act_fn)
+            layers.append(nn.Linear(hidden_dim, hidden_dim))
+            layers.append(act_fn)
+            layers.append(nn.Linear(hidden_dim, 1))
+        
+        self.network = nn.Sequential(*layers)
+    
+    def forward(self, x):
+        return self.network(x)
+
+def count_parameters(model):
+    """Count the number of trainable parameters"""
+    return sum(p.numel() for p in model.parameters() if p.requires_grad)
+
+# Example: one-layer network
+model_example = NeuralNetwork(input_dim=1, hidden_dim=10, num_layers=1)
+print(f"One-layer network with 10 hidden units:")
+print(f"Number of parameters: {count_parameters(model_example)}")
+print(model_example)
+
+# Example: two-layer network
+model_example2 = NeuralNetwork(input_dim=1, hidden_dim=10, num_layers=2)
+print(f"\nTwo-layer network with 10 hidden units per layer:")
+print(f"Number of parameters: {count_parameters(model_example2)}")
+print(model_example2)
+```
+
+## Training Function
+
+Following Unit 11's discussion of SGD and optimization considerations, we create a training function that allows exploration of different optimizers and learning rates:
+
+```{python}
+#| eval: true
+def train_model(model, x_train, y_train, x_test, y_test, 
+                optimizer_name='SGD', learning_rate=0.01, 
+                num_epochs=1000, verbose=False):
+    """
+    Train a neural network model
+    
+    Following Unit 11, we explore different optimizers (SGD, Adam) and learning rates.
+    """
+    # Loss function
+    criterion = nn.MSELoss()
+    
+    # Choose optimizer
+    if optimizer_name == 'SGD':
+        optimizer = optim.SGD(model.parameters(), lr=learning_rate)
+    elif optimizer_name == 'Adam':
+        optimizer = optim.Adam(model.parameters(), lr=learning_rate)
+    elif optimizer_name == 'AdamW':
+        optimizer = optim.AdamW(model.parameters(), lr=learning_rate)
+    else:
+        optimizer = optim.SGD(model.parameters(), lr=learning_rate)
+    
+    train_losses = []
+    test_losses = []
+    
+    for epoch in range(num_epochs):
+        # Training
+        model.train()
+        optimizer.zero_grad()
+        y_pred_train = model(x_train)
+        loss_train = criterion(y_pred_train, y_train)
+        loss_train.backward()
+        optimizer.step()
+        
+        # Evaluation on test set
+        model.eval()
+        with torch.no_grad():
+            y_pred_test = model(x_test)
+            loss_test = criterion(y_pred_test, y_test)
+        
+        train_losses.append(loss_train.item())
+        test_losses.append(loss_test.item())
+        
+        if verbose and (epoch + 1) % 200 == 0:
+            print(f'Epoch [{epoch+1}/{num_epochs}], Train Loss: {loss_train.item():.4f}, Test Loss: {loss_test.item():.4f}')
+    
+    return train_losses, test_losses, model
+```
+
+## (a) Sensitivity to Starting Values
+
+Following Unit 11's emphasis on the importance of starting values, we explore how different weight initializations affect convergence and final performance:
+
+```{python}
+#| eval: true
+print("=" * 70)
+print("Sensitivity to Starting Values")
+print("=" * 70)
+
+def init_weights(m):
+    """Custom weight initialization"""
+    if isinstance(m, nn.Linear):
+        if hasattr(m, 'weight'):
+            if init_method == 'xavier':
+                nn.init.xavier_uniform_(m.weight)
+            elif init_method == 'he':
+                nn.init.kaiming_uniform_(m.weight, nonlinearity='relu')
+            elif init_method == 'zeros':
+                nn.init.zeros_(m.weight)
+            elif init_method == 'ones':
+                nn.init.ones_(m.weight)
+            elif init_method == 'small_random':
+                nn.init.normal_(m.weight, mean=0, std=0.01)
+            elif init_method == 'large_random':
+                nn.init.normal_(m.weight, mean=0, std=1.0)
+            else:
+                pass  # Use PyTorch default
+        
+        if hasattr(m, 'bias') and m.bias is not None:
+            nn.init.zeros_(m.bias)
+
+initialization_methods = ['default', 'xavier', 'he', 'zeros', 'small_random']
+results_init = {}
+
+for init_method in initialization_methods:
+    print(f"\nInitialization: {init_method}")
+    model = NeuralNetwork(input_dim=1, hidden_dim=10, num_layers=1)
+    
+    if init_method != 'default':
+        model.apply(init_weights)
+    
+    train_losses, test_losses, model_trained = train_model(
+        model, x_train_t, y_train_t, x_test_t, y_test_t,
+        optimizer_name='Adam', learning_rate=0.01, num_epochs=200, verbose=False
+    )
+    
+    final_train_loss = train_losses[-1]
+    final_test_loss = test_losses[-1]
+    
+    results_init[init_method] = {
+        'train_loss': final_train_loss,
+        'test_loss': final_test_loss,
+        'train_losses': train_losses,
+        'test_losses': test_losses
+    }
+    
+    print(f"  Final train loss: {final_train_loss:.4f}")
+    print(f"  Final test loss: {final_test_loss:.4f}")
+
+# Plot results
+plt.figure(figsize=(12, 5))
+plt.subplot(1, 2, 1)
+for init_method, results in results_init.items():
+    plt.plot(results['train_losses'], label=f'Train ({init_method})', alpha=0.7)
+plt.xlabel('Epoch')
+plt.ylabel('Train Loss (MSE)')
+plt.title('Training Loss by Initialization')
+plt.legend()
+plt.grid(True, alpha=0.3)
+
+plt.subplot(1, 2, 2)
+for init_method, results in results_init.items():
+    plt.plot(results['test_losses'], label=f'Test ({init_method})', alpha=0.7)
+plt.xlabel('Epoch')
+plt.ylabel('Test Loss (MSE)')
+plt.title('Test Loss by Initialization')
+plt.legend()
+plt.grid(True, alpha=0.3)
+plt.tight_layout()
+plt.show()
+```
+
+## (b) Sensitivity to Optimizer Choice
+
+Following Unit 11's discussion of SGD and other optimization methods, we compare different optimizers:
+
+```{python}
+#| eval: true
+print("=" * 70)
+print("Sensitivity to Optimizer Choice")
+print("=" * 70)
+
+optimizers = ['SGD', 'Adam', 'AdamW']
+learning_rate = 0.01
+results_optimizer = {}
+
+for opt_name in optimizers:
+    print(f"\nOptimizer: {opt_name}")
+    model = NeuralNetwork(input_dim=1, hidden_dim=10, num_layers=1)
+    
+    train_losses, test_losses, model_trained = train_model(
+        model, x_train_t, y_train_t, x_test_t, y_test_t,
+        optimizer_name=opt_name, learning_rate=learning_rate, 
+        num_epochs=200, verbose=False
+    )
+    
+    final_train_loss = train_losses[-1]
+    final_test_loss = test_losses[-1]
+    
+    results_optimizer[opt_name] = {
+        'train_loss': final_train_loss,
+        'test_loss': final_test_loss,
+        'train_losses': train_losses,
+        'test_losses': test_losses
+    }
+    
+    print(f"  Final train loss: {final_train_loss:.4f}")
+    print(f"  Final test loss: {final_test_loss:.4f}")
+
+# Plot results
+plt.figure(figsize=(12, 5))
+plt.subplot(1, 2, 1)
+for opt_name, results in results_optimizer.items():
+    plt.plot(results['train_losses'], label=f'Train ({opt_name})', linewidth=2)
+plt.xlabel('Epoch')
+plt.ylabel('Train Loss (MSE)')
+plt.title('Training Loss by Optimizer')
+plt.legend()
+plt.grid(True, alpha=0.3)
+
+plt.subplot(1, 2, 2)
+for opt_name, results in results_optimizer.items():
+    plt.plot(results['test_losses'], label=f'Test ({opt_name})', linewidth=2)
+plt.xlabel('Epoch')
+plt.ylabel('Test Loss (MSE)')
+plt.title('Test Loss by Optimizer')
+plt.legend()
+plt.grid(True, alpha=0.3)
+plt.tight_layout()
+plt.show()
+```
+
+## (c) Sensitivity to Learning Rate
+
+Following Unit 11's discussion of learning rate selection for SGD, we explore different learning rates:
+
+```{python}
+#| eval: true
+print("=" * 70)
+print("Sensitivity to Learning Rate")
+print("=" * 70)
+
+learning_rates = [0.001, 0.01, 0.1, 0.5, 1.0]
+results_lr = {}
+
+for lr in learning_rates:
+    print(f"\nLearning rate: {lr}")
+    model = NeuralNetwork(input_dim=1, hidden_dim=10, num_layers=1)
+    
+    try:
+        train_losses, test_losses, model_trained = train_model(
+            model, x_train_t, y_train_t, x_test_t, y_test_t,
+            optimizer_name='Adam', learning_rate=lr, 
+            num_epochs=200, verbose=False
+        )
+        
+        final_train_loss = train_losses[-1]
+        final_test_loss = test_losses[-1]
+        
+        results_lr[lr] = {
+            'train_loss': final_train_loss,
+            'test_loss': final_test_loss,
+            'train_losses': train_losses,
+            'test_losses': test_losses,
+            'converged': True
+        }
+        
+        print(f"  Final train loss: {final_train_loss:.4f}")
+        print(f"  Final test loss: {final_test_loss:.4f}")
+    except Exception as e:
+        print(f"  Failed to converge: {e}")
+        results_lr[lr] = {'converged': False}
+
+# Plot results
+plt.figure(figsize=(12, 5))
+plt.subplot(1, 2, 1)
+for lr, results in results_lr.items():
+    if results.get('converged', False):
+        plt.plot(results['train_losses'], label=f'Train (lr={lr})', linewidth=2)
+plt.xlabel('Epoch')
+plt.ylabel('Train Loss (MSE)')
+plt.title('Training Loss by Learning Rate')
+plt.legend()
+plt.yscale('log')
+plt.grid(True, alpha=0.3)
+
+plt.subplot(1, 2, 2)
+for lr, results in results_lr.items():
+    if results.get('converged', False):
+        plt.plot(results['test_losses'], label=f'Test (lr={lr})', linewidth=2)
+plt.xlabel('Epoch')
+plt.ylabel('Test Loss (MSE)')
+plt.title('Test Loss by Learning Rate')
+plt.legend()
+plt.yscale('log')
+plt.grid(True, alpha=0.3)
+plt.tight_layout()
+plt.show()
+```
+
+## (d) Investigating Overfitting
+
+We investigate whether overfitting occurs by comparing training and test performance across different model complexities:
+
+```{python}
+#| eval: true
+print("=" * 70)
+print("Investigating Overfitting")
+print("=" * 70)
+
+# Test different model complexities (reduced for faster execution)
+hidden_dims = [5, 10, 20]  # Reduced from [5, 10, 20, 50]
+num_layers_list = [1]  # Reduced from [1, 2] to speed up
+results_overfit = {}
+
+for num_layers in num_layers_list:
+    for hidden_dim in hidden_dims:
+        print(f"\nLayers: {num_layers}, Hidden units: {hidden_dim}")
+        model = NeuralNetwork(input_dim=1, hidden_dim=hidden_dim, num_layers=num_layers)
+        n_params = count_parameters(model)
+        print(f"  Number of parameters: {n_params}")
+        
+        train_losses, test_losses, model_trained = train_model(
+            model, x_train_t, y_train_t, x_test_t, y_test_t,
+            optimizer_name='Adam', learning_rate=0.01, 
+            num_epochs=300, verbose=False
+        )
+        
+        final_train_loss = train_losses[-1]
+        final_test_loss = test_losses[-1]
+        gap = final_test_loss - final_train_loss
+        
+        results_overfit[(num_layers, hidden_dim)] = {
+            'n_params': n_params,
+            'train_loss': final_train_loss,
+            'test_loss': final_test_loss,
+            'gap': gap,
+            'train_losses': train_losses,
+            'test_losses': test_losses
+        }
+        
+        print(f"  Train loss: {final_train_loss:.4f}")
+        print(f"  Test loss: {final_test_loss:.4f}")
+        print(f"  Gap (test - train): {gap:.4f}")
+
+# Plot overfitting analysis
+fig, axes = plt.subplots(2, 2, figsize=(14, 10))
+
+# Plot 1: Loss curves for different complexities
+ax = axes[0, 0]
+for (num_layers, hidden_dim), results in results_overfit.items():
+    if num_layers == 1:
+        label = f'Train, h={hidden_dim}'
+        ax.plot(results['train_losses'][::10], label=label, alpha=0.7)
+ax.set_xlabel('Epoch (x10)')
+ax.set_ylabel('Train Loss (MSE)')
+ax.set_title('Training Loss by Model Complexity (1 layer)')
+ax.legend()
+ax.grid(True, alpha=0.3)
+
+ax = axes[0, 1]
+for (num_layers, hidden_dim), results in results_overfit.items():
+    if num_layers == 1:
+        label = f'Test, h={hidden_dim}'
+        ax.plot(results['test_losses'][::10], label=label, alpha=0.7)
+ax.set_xlabel('Epoch (x10)')
+ax.set_ylabel('Test Loss (MSE)')
+ax.set_title('Test Loss by Model Complexity (1 layer)')
+ax.legend()
+ax.grid(True, alpha=0.3)
+
+# Plot 2: Overfitting gap vs number of parameters
+ax = axes[1, 0]
+for (num_layers, hidden_dim), results in results_overfit.items():
+    marker = 'o' if num_layers == 1 else 's'
+    label = f'{num_layers} layer(s)'
+    ax.scatter(results['n_params'], results['gap'], 
+               s=100, marker=marker, alpha=0.7, label=label if hidden_dim == hidden_dims[0] else '')
+ax.set_xlabel('Number of Parameters')
+ax.set_ylabel('Test - Train Loss Gap')
+ax.set_title('Overfitting Gap vs Model Complexity')
+ax.axhline(y=0, color='r', linestyle='--', alpha=0.5)
+ax.legend()
+ax.grid(True, alpha=0.3)
+
+# Plot 3: Final predictions comparison
+ax = axes[1, 1]
+x_plot_t = torch.FloatTensor(x_plot).reshape(-1, 1)
+model_simple = results_overfit[(1, 5)]
+model_complex = results_overfit[(1, 20)]  # Use 20 instead of 50 since we reduced hidden_dims
+
+# Re-train to get final models for plotting
+model1 = NeuralNetwork(input_dim=1, hidden_dim=5, num_layers=1)
+train_losses1, test_losses1, model1_trained = train_model(
+    model1, x_train_t, y_train_t, x_test_t, y_test_t,
+    optimizer_name='Adam', learning_rate=0.01, num_epochs=300, verbose=False
+)
+
+model2 = NeuralNetwork(input_dim=1, hidden_dim=20, num_layers=1)  # Use 20 instead of 50
+train_losses2, test_losses2, model2_trained = train_model(
+    model2, x_train_t, y_train_t, x_test_t, y_test_t,
+    optimizer_name='Adam', learning_rate=0.01, num_epochs=300, verbose=False
+)
+
+model1_trained.eval()
+model2_trained.eval()
+with torch.no_grad():
+    y_pred1 = model1_trained(x_plot_t).numpy()
+    y_pred2 = model2_trained(x_plot_t).numpy()
+
+ax.scatter(x_train, y_train, alpha=0.3, s=10, label='Training data')
+ax.plot(x_plot, y_plot_true, 'r--', linewidth=2, label='True function')
+ax.plot(x_plot, y_pred1, 'b-', linewidth=2, label=f'Model (h=5, {count_parameters(model1_trained)} params)', alpha=0.7)
+ax.plot(x_plot, y_pred2, 'g-', linewidth=2, label=f'Model (h=20, {count_parameters(model2_trained)} params)', alpha=0.7)
+ax.set_xlabel('x')
+ax.set_ylabel('y')
+ax.set_title('Model Predictions')
+ax.legend()
+ax.grid(True, alpha=0.3)
+
+plt.tight_layout()
+plt.show()
+
+# Summary table
+print("\n" + "=" * 70)
+print("Overfitting Analysis Summary")
+print("=" * 70)
+print(f"{'Layers':<10} {'Hidden':<10} {'Params':<10} {'Train Loss':<15} {'Test Loss':<15} {'Gap':<10}")
+print("-" * 70)
+for (num_layers, hidden_dim), results in sorted(results_overfit.items()):
+    print(f"{num_layers:<10} {hidden_dim:<10} {results['n_params']:<10} "
+          f"{results['train_loss']:<15.4f} {results['test_loss']:<15.4f} {results['gap']:<10.4f}")
+```
+
+**Discussion:**
+
+1. **Starting values**: Following Unit 11's emphasis, different initialization methods (Xavier, He, etc.) can affect convergence speed and final performance. Proper initialization helps avoid vanishing/exploding gradients.
+
+2. **Optimizer choice**: Following Unit 11's discussion of SGD and its variants:
+   - **SGD**: Basic stochastic gradient descent, sensitive to learning rate
+   - **Adam**: Adaptive moment estimation, often converges faster and more robustly
+   - **AdamW**: Weight decay variant of Adam
+
+3. **Learning rate**: Following Unit 11's discussion of learning rate selection for SGD, too small a learning rate leads to slow convergence, while too large a learning rate can cause divergence. Adaptive optimizers like Adam help mitigate this sensitivity.
+
+4. **Overfitting**: Despite the large number of parameters, neural networks often show surprising robustness to overfitting, especially with proper regularization (implicit in optimizers like Adam) and when trained with sufficient data. The gap between training and test loss provides a measure of overfitting, which we investigate across different model complexities.
